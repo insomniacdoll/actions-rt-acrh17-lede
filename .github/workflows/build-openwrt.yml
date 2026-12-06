@@ -156,6 +156,13 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        # Feed defaults and Kconfig selects can override the requested modules.
+        for pkg in luci-app-{passwall2,adguardhome,smartdns,zerotier} xray-core sing-box hysteria v2ray-plugin; do
+          if ! grep -Fxq "CONFIG_PACKAGE_$pkg=m" .config; then
+            echo "::error::$pkg must be built as a separate IPK after defconfig"
+            exit 1
+          fi
+        done
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -175,6 +182,14 @@ jobs:
       if: (!cancelled())
       run: df -hT
 
+    - name: Check firmware size and collect IPKs
+      id: organize
+      working-directory: openwrt
+      run: |
+        bash "$GITHUB_WORKSPACE/prepare-release.sh"
+        echo "FIRMWARE=$PWD/firmware" >> "$GITHUB_ENV"
+        echo "status=success" >> "$GITHUB_OUTPUT"
+
     - name: Upload bin directory
       uses: actions/upload-artifact@v6
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
@@ -182,14 +197,13 @@ jobs:
         name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
         path: openwrt/bin
 
-    - name: Organize files
-      id: organize
-      if: steps.compile.outcome == 'success' && (env.UPLOAD_FIRMWARE == 'true' || env.UPLOAD_RELEASE == 'true') && !cancelled()
-      run: |
-        cd openwrt/bin/targets/*/*
-        rm -rf packages
-        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
-        echo "status=success" >>$GITHUB_OUTPUT
+    - name: Upload IPK repositories
+      uses: actions/upload-artifact@v6
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled()
+      with:
+        name: OpenWrt_ipks${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: openwrt/ipks.tar.gz
+        if-no-files-found: error
 
     - name: Upload firmware directory
       uses: actions/upload-artifact@v6
@@ -235,7 +249,9 @@ jobs:
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
         body_path: release.txt
-        files: ${{ env.FIRMWARE }}/*
+        files: |
+          ${{ env.FIRMWARE }}/*
+          openwrt/ipks.tar.gz
         fail_on_unmatched_files: true
 
     - name: Delete workflow runs
