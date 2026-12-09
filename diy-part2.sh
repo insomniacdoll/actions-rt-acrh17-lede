@@ -29,19 +29,3 @@ if ! grep -Fxq "$runtime_deps" "$passwall_makefile"; then
         exit 1
     }
 fi
-
-# Add Debian Snapshot as a fallback for the 1.8.10 tarball with the same PKG_HASH.
-erofs_makefile=tools/erofs-utils/Makefile
-test -r "$erofs_makefile" || { echo "Missing $erofs_makefile" >&2; exit 1; }
-if grep -Eq '^PKG_VERSION[[:space:]]*:?=[[:space:]]*1\.8\.10[[:space:]]*$' "$erofs_makefile"; then
-    sed -i '/^PKG_SOURCE_URL=https:\/\/git\.kernel\.org\/pub\/scm\/linux\/kernel\/git\/xiang\/erofs-utils\.git\/snapshot\/$/ {
-        s|$| https://snapshot.debian.org/archive/debian/20250801T142337Z/pool/main/e/erofs-utils|
-        a\
-PKG_SOURCE_URL_FILE:=erofs-utils_1.8.10.orig.tar.gz
-    }' "$erofs_makefile"
-    if ! grep -Fq ' https://snapshot.debian.org/archive/debian/20250801T142337Z/pool/main/e/erofs-utils' "$erofs_makefile" ||
-       ! grep -Fxq 'PKG_SOURCE_URL_FILE:=erofs-utils_1.8.10.orig.tar.gz' "$erofs_makefile"; then
-        echo "Could not configure the erofs-utils 1.8.10 fallback in $erofs_makefile" >&2
-        exit 1
-    fi
-fi
