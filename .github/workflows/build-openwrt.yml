@@ -139,7 +139,7 @@ jobs:
     - name: Load custom configuration
       run: |
         [ -e files ] && mv files openwrt/files
-        [ -e $CONFIG_FILE ] && mv $CONFIG_FILE openwrt/.config
+        cp "$CONFIG_FILE" openwrt/.config
         chmod +x $DIY_P2_SH
         cd openwrt
         $GITHUB_WORKSPACE/$DIY_P2_SH
@@ -163,6 +163,12 @@ jobs:
             exit 1
           fi
         done
+        # Check requested modules and core build tags against the resolved Linux config.
+        grep -E '^(CONFIG_PACKAGE_.+=m|(# )?CONFIG_(SING_BOX_BUILD_[A-Z0-9_]+|XRAY_CORE_NAIVE)(=y| is not set))$' \
+          "$GITHUB_WORKSPACE/$CONFIG_FILE" > "$RUNNER_TEMP/expected-config"
+        while IFS= read -r setting; do
+          grep -Fxq "$setting" .config || { echo "::error::defconfig did not retain $setting"; exit 1; }
+        done < "$RUNNER_TEMP/expected-config"
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -235,7 +241,17 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")" >>$GITHUB_OUTPUT
-        touch release.txt
+        cat > release.txt <<'EOF'
+        **安装 PassWall2**
+
+        使用本次发布的固件和 `ipks.tar.gz`。将压缩包解压到路由器可访问的 HTTP 服务器，并在 opkg 中添加指向 `packages/<架构>/<feed>/` 各索引目录和 `targets/ipq40xx/generic/packages/` 的软件源。
+
+        ```sh
+        opkg update && opkg install luci-app-passwall2
+        ```
+
+        opkg 会同时安装 Xray 和 sing-box。
+        EOF
         [ $UPLOAD_COWTRANSFER = true ] && echo "🔗 [Cowtransfer](${{ steps.cowtransfer.outputs.url }})" >> release.txt
         [ $UPLOAD_WETRANSFER = true ] && echo "🔗 [WeTransfer](${{ steps.wetransfer.outputs.url }})" >> release.txt
         echo "status=success" >>$GITHUB_OUTPUT

@@ -20,13 +20,7 @@ for image in bin/"$target"/*.{bin,itb,ubi,img,fit,uImage}; do
     fi
 done
 
-# Keep both local opkg repositories, including indexes and signatures.
-for repo in bin/packages bin/"$target"/packages; do
-    if [[ -z $(find -L "$repo" -type f -name '*.ipk' -print -quit) ]]; then
-        echo "Missing IPKs in $repo" >&2
-        exit 1
-    fi
-done
+python3 "$(dirname "$0")/scripts/verify-ipks.py" "bin/$target"
 tar -czhf ipks.tar.gz -C bin packages "$target/packages"
 mkdir -p firmware
 find "bin/$target" -maxdepth 1 -type f -exec cp {} firmware/ \;
