@@ -242,15 +242,15 @@ jobs:
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")" >>$GITHUB_OUTPUT
         cat > release.txt <<'EOF'
-        **安装 PassWall2**
+        **Installing PassWall2**
 
-        使用本次发布的固件和 `ipks.tar.gz`。将压缩包解压到路由器可访问的 HTTP 服务器，并在 opkg 中添加指向 `packages/<架构>/<feed>/` 各索引目录和 `targets/ipq40xx/generic/packages/` 的软件源。
+        Use the firmware and `ipks.tar.gz` from this release. Extract the archive to an HTTP server your router can reach. In opkg, add a feed URL for each `packages/<architecture>/<feed>/` directory that contains a package index. Also add the feed URL for `targets/ipq40xx/generic/packages/`.
 
         ```sh
         opkg update && opkg install luci-app-passwall2
         ```
 
-        opkg 会同时安装 Xray 和 sing-box。
+        opkg also installs Xray and sing-box as dependencies.
         EOF
         [ $UPLOAD_COWTRANSFER = true ] && echo "🔗 [Cowtransfer](${{ steps.cowtransfer.outputs.url }})" >> release.txt
         [ $UPLOAD_WETRANSFER = true ] && echo "🔗 [WeTransfer](${{ steps.wetransfer.outputs.url }})" >> release.txt
