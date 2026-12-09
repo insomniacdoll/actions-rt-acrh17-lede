@@ -1,44 +1,49 @@
-**English** | [中文](https://p3terx.com/archives/build-openwrt-with-github-actions.html)
+# OpenWrt firmware for the ASUS RT-ACRH17
 
-# Actions-OpenWrt
+This repository builds Lean's LEDE for the ASUS RT-ACRH17 using the `asus_rt-ac42u` device profile on `ipq40xx/generic`. Each release pairs a firmware image under 32 MiB with an IPK archive for optional applications, including PassWall2, AdGuard Home, SmartDNS, and ZeroTier. The default LAN address on a fresh configuration is `192.168.88.1`.
 
-[![LICENSE](https://img.shields.io/github/license/mashape/apistatus.svg?style=flat-square&label=LICENSE)](https://github.com/P3TERX/Actions-OpenWrt/blob/master/LICENSE)
-![GitHub Stars](https://img.shields.io/github/stars/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Stars&logo=github)
-![GitHub Forks](https://img.shields.io/github/forks/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Forks&logo=github)
+## Download a release
 
-A template for building OpenWrt with GitHub Actions
+For an OpenWrt sysupgrade, choose the `*-sysupgrade.bin` file with `asus_rt-ac42u` in its name. To install optional applications, also download `ipks.tar.gz` from **the same release**. The image and package archive are built together against the same kernel and dependencies. The three most recent published releases are available on the [Releases page](https://github.com/insomniacdoll/actions-rt-acrh17-lede/releases).
 
-## Usage
+## Install PassWall2
 
-- Click the [Use this template](https://github.com/P3TERX/Actions-OpenWrt/generate) button to create a new repository.
-- Generate `.config` files using [Lean's OpenWrt](https://github.com/coolsnowwolf/lede) source code. ( You can change it through environment variables in the workflow file. )
-- Push `.config` file to the GitHub repository.
-- Select `Build OpenWrt` on the Actions page.
-- Click the `Run workflow` button.
-- When the build is complete, click the `Artifacts` button in the upper right corner of the Actions page to download the binaries.
+1. On an HTTP server the router can reach, extract `ipks.tar.gz` into a directory served by that server. Keep the extracted `packages/` and `targets/` directories together.
+2. From that directory on the server, run the commands below to print the opkg feed entries. Replace the example URL with the URL of the directory you just populated.
 
-## Tips
+   ```sh
+   base_url=http://192.168.88.2/rt-acrh17
+   for index in packages/arm_cortex-a7_neon-vfpv4/*/Packages.gz; do
+       dir=${index%/Packages.gz}
+       printf 'src/gz acrh17_%s %s/%s\n' "${dir##*/}" "$base_url" "$dir"
+   done
+   printf 'src/gz acrh17_target %s/targets/ipq40xx/generic/packages\n' "$base_url"
+   ```
 
-- It may take a long time to create a `.config` file and build the OpenWrt firmware. Thus, before create repository to build your own firmware, you may check out if others have already built it which meet your needs by simply [search `Actions-Openwrt` in GitHub](https://github.com/search?q=Actions-openwrt).
-- Add some meta info of your built firmware (such as firmware architecture and installed packages) to your repository introduction, this will save others' time.
+3. Add the printed lines to `/etc/opkg/customfeeds.conf` on the router. Use the matching release feeds for these packages and their dependencies. Then install PassWall2 on the router.
 
-## Credits
+   ```sh
+   opkg update && opkg install luci-app-passwall2
+   ```
 
-- [Microsoft Azure](https://azure.microsoft.com)
-- [GitHub Actions](https://github.com/features/actions)
-- [OpenWrt](https://github.com/openwrt/openwrt)
-- [Lean's OpenWrt](https://github.com/coolsnowwolf/lede)
-- [tmate](https://github.com/tmate-io/tmate)
-- [mxschmitt/action-tmate](https://github.com/mxschmitt/action-tmate)
-- [csexton/debugger-action](https://github.com/csexton/debugger-action)
-- [Cowtransfer](https://cowtransfer.com)
-- [WeTransfer](https://wetransfer.com/)
-- [Mikubill/transfer](https://github.com/Mikubill/transfer)
-- [softprops/action-gh-release](https://github.com/softprops/action-gh-release)
-- [ActionsRML/delete-workflow-runs](https://github.com/ActionsRML/delete-workflow-runs)
-- [dev-drprasad/delete-older-releases](https://github.com/dev-drprasad/delete-older-releases)
-- [peter-evans/repository-dispatch](https://github.com/peter-evans/repository-dispatch)
+   opkg installs Xray and sing-box as PassWall2 dependencies. The same feeds provide `luci-app-adguardhome`, `luci-app-smartdns`, and `luci-app-zerotier`.
 
-## License
+## Run a build
 
-[MIT](https://github.com/P3TERX/Actions-OpenWrt/blob/main/LICENSE) © [**P3TERX**](https://p3terx.com)
+GitHub Actions is scheduled to build every Saturday at 00:00 UTC (08:00 in Shanghai). To start a build manually, open **Actions → Build OpenWrt → Run workflow** and select `main`. A successful run provides separate `OpenWrt_firmware_*` and `OpenWrt_ipks_*` artifacts. [Build workflow](https://github.com/insomniacdoll/actions-rt-acrh17-lede/actions/workflows/build-openwrt.yml)
+
+Each build fetches the current LEDE `master`, LuCI `openwrt-25.12`, and the configured package feeds, including the official PassWall packages feed on `main`. Before publishing, CI checks the firmware size, verifies the signed package indexes and IPK checksums, and confirms that the indexes include the packages selected as modules.
+
+## Customize a build
+
+| File | Purpose |
+| --- | --- |
+| [`.config`](.config) | Select the target and packages. Use `=y` for built-in packages and `=m` for separate IPKs. |
+| [`feeds.conf.default`](feeds.conf.default) | Set package sources and tracking branches. |
+| [`diy-part2.sh`](diy-part2.sh) | Set the default LAN address and declare the runtime dependencies for PassWall2. |
+| [`prepare-release.sh`](prepare-release.sh) | Enforce the image size limit and assemble the firmware and IPK archive. |
+| [`build-openwrt.yml`](.github/workflows/build-openwrt.yml) | Configure the schedule, package checks, artifacts, and publishing. |
+
+## Credits and license
+
+The firmware is built from [Lean's LEDE](https://github.com/coolsnowwolf/lede). The build automation adapts P3TERX's Actions-OpenWrt template and is distributed under the MIT License. [Original template](https://github.com/P3TERX/Actions-OpenWrt) · [License](LICENSE)
