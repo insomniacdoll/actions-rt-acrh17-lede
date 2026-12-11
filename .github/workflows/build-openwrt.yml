@@ -156,6 +156,7 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        bash "$GITHUB_WORKSPACE/scripts/check-network.sh" config .config
         # Feed defaults and Kconfig selects can override the requested modules.
         for pkg in luci-app-{passwall2,adguardhome,smartdns,zerotier} xray-core sing-box hysteria v2ray-plugin; do
           if ! grep -Fxq "CONFIG_PACKAGE_$pkg=m" .config; then

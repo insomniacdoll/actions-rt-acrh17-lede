@@ -20,7 +20,15 @@ for image in bin/"$target"/*.{bin,itb,ubi,img,fit,uImage}; do
     fi
 done
 
-python3 "$(dirname "$0")/scripts/verify-ipks.py" "bin/$target"
+scripts="$(dirname "$0")/scripts"
+manifests=(bin/"$target"/*-asus_rt-ac42u.manifest)
+if (( ${#manifests[@]} != 1 )) || [[ ! -s "${manifests[0]}" ]]; then
+    echo "Expected one nonempty RT-ACRH17 manifest" >&2
+    exit 1
+fi
+bash "$scripts/check-network.sh" manifest "${manifests[0]}"
+python3 "$scripts/verify-ipks.py" "bin/$target"
 tar -czhf ipks.tar.gz -C bin packages "$target/packages"
 mkdir -p firmware
 find "bin/$target" -maxdepth 1 -type f -exec cp {} firmware/ \;
+cp .config firmware/config.full

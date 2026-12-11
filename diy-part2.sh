@@ -12,6 +12,12 @@
 
 set -euo pipefail
 
+# The ARM overview otherwise hides IPv6 status on nftables-only images.
+overview=package/lean/autocore/files/arm/index.htm
+if [ -f "$overview" ]; then
+    sed -i 's|fs.access("/usr/sbin/ip6tables")|fs.access("/proc/net/if_inet6")|g' "$overview"
+fi
+
 config_generate=package/base-files/files/bin/config_generate
 sed -i '/^[[:space:]]*lan) ipad=/s/"192\.168\.1\.1"/"192.168.88.1"/' "$config_generate"
 grep -Fq 'lan) ipad=${ipaddr:-"192.168.88.1"}' "$config_generate" || {

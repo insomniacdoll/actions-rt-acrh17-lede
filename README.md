@@ -2,6 +2,8 @@
 
 This repository builds Lean's LEDE for the ASUS RT-ACRH17 using the `asus_rt-ac42u` device profile on `ipq40xx/generic`. Each release pairs a firmware image under 32 MiB with an IPK archive for optional applications, including PassWall2, AdGuard Home, SmartDNS, and ZeroTier. The default LAN address on a fresh configuration is `192.168.88.1`.
 
+The image includes firewall4, nftables, and HQoS for per-device limits. HQoS starts disabled and uses the CPU backend on IPQ40xx. The optional PassWall2 IPK uses the nftables transparent proxy backend. On upgrades with saved settings, check that PassWall2 prefers nftables and recreate any legacy QoS limits in HQoS.
+
 ## Download a release
 
 For an OpenWrt sysupgrade, choose the `*-sysupgrade.bin` file with `asus_rt-ac42u` in its name. To install optional applications, also download `ipks.tar.gz` from **the same release**. The image and package archive are built together against the same kernel and dependencies. The three most recent published releases are available on the [Releases page](https://github.com/insomniacdoll/actions-rt-acrh17-lede/releases).
@@ -158,7 +160,7 @@ opkg install /tmp/acrh17-package.ipk && rm -f /tmp/acrh17-package.ipk
 
 GitHub Actions is scheduled to build every Saturday at 00:00 UTC (08:00 in Shanghai). To start a build manually, open **Actions → Build OpenWrt → Run workflow** and select `main`. A successful run provides separate `OpenWrt_firmware_*` and `OpenWrt_ipks_*` artifacts. [Build workflow](https://github.com/insomniacdoll/actions-rt-acrh17-lede/actions/workflows/build-openwrt.yml)
 
-Each build fetches the current LEDE `master`, LuCI `openwrt-25.12`, and the configured package feeds, including the official PassWall packages feed on `main`. Before publishing, CI checks the firmware size, verifies the signed package indexes and IPK checksums, and confirms that the indexes include the packages selected as modules.
+Each build fetches the current LEDE `master`, LuCI `openwrt-25.12`, and the configured package feeds, including the official PassWall packages feed on `main`. Each release includes the resolved `config.full`. Before publishing, CI checks the firewall and HQoS packages in the configuration and firmware manifest, enforces the image size limit, verifies the signed package indexes and IPK checksums, and confirms that the indexes include the packages selected as modules.
 
 ## Customize a build
 
