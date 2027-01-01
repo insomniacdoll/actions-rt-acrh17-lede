@@ -1,0 +1,59 @@
+--- a/applications/luci-app-filetransfer/luasrc/model/cbi/filetransfer.lua
++++ b/applications/luci-app-filetransfer/luasrc/model/cbi/filetransfer.lua
+@@ -128,27 +128,31 @@
+ end
+-
+-function IsIpkFile(name)
+-	name = name or ""
+-	local ext = string.lower(string.sub(name, -4, -1))
+-	return ext == ".ipk"
+-end
+-
+-btnis = tb:option(Button, "install", translate("Install"))
+-btnis.template = "filetransfer/other_button"
+-btnis.render = function(self, section, scope)
+-	if not inits[section] then return false end
+-	if IsIpkFile(inits[section].name) then
+-		scope.display = ""
+-	else
+-		scope.display = "none"
+-	end
+-	self.inputstyle = "apply"
+-	Button.render(self, section, scope)
+-end
+-
+-btnis.write = function(self, section)
+-	local r = luci.sys.exec(string.format('opkg --force-depends install "/tmp/upload/%s"', inits[section].name))
+-	form.description = string.format('<span style="color: red">%s</span>', r)
+-end
+-
++
++local function apk_path(section)
++	local row = inits[section]
++	if not row or not row.name:lower():match("%.apk$") then return end
++	local path = dir .. row.name
++	if fs.lstat(path, "type") == "reg" then return path end
++end
++
++btnis = tb:option(Button, "install", translate("Install"))
++btnis.template = "filetransfer/other_button"
++btnis.render = function(self, section, scope)
++	if not apk_path(section) then return false end
++	scope.display = ""
++	self.inputstyle = "apply"
++	Button.render(self, section, scope)
++end
++
++btnis.write = function(self, section)
++	local path = apk_path(section)
++	if not path then return end
++
++	local result = require("luci.sys").process.exec({ "/usr/bin/apk", "add", path }, true, true)
++	local output = (result.stdout or "") .. (result.stderr or "")
++	if result.code ~= 0 then
++		output = translate("Installation failed") .. "\n" .. output
++	end
++	form.description = "<pre>" .. require("luci.xml").pcdata(output) .. "</pre>"
++end
++
+ return ful, fdl, form

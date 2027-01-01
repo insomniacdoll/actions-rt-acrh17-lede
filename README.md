@@ -4,19 +4,21 @@ GitHub Actions builds [Lean's LEDE](https://github.com/coolsnowwolf/lede) from `
 
 ## Build outputs
 
-Each successful build produces `OpenWrt_firmware_*` and `OpenWrt_ipks_*` artifacts. The workflow keeps the three latest [GitHub Releases](https://github.com/insomniacdoll/actions-rt-acrh17-lede/releases). **Use firmware and IPKs from the same release.**
+Each successful build produces `OpenWrt_firmware_*` and `OpenWrt_apks_*` artifacts. The workflow keeps the three latest [GitHub Releases](https://github.com/insomniacdoll/actions-rt-acrh17-lede/releases). **Use firmware and APK repositories from the same release.** Each build embeds its own repository public key.
 
 | File | Purpose |
 | --- | --- |
 | `*asus_rt-ac42u*-sysupgrade.bin` | Upgrade a compatible OpenWrt installation on the RT-ACRH17. |
-| `ipks.tar.gz` | Signed opkg repositories with optional apps, dependencies and kernel modules. |
+| `apks.tar.gz` | APK repositories with signed indexes, optional apps, dependencies, kernel modules and an index path list (`repositories.txt`). |
 | `config.full` | Resolved build settings. |
 | `*.manifest` | Packages included in the firmware. |
 
+The final squashfs sysupgrade image, including metadata, must fit the [LEDE device limit](https://github.com/coolsnowwolf/lede/blob/master/target/linux/ipq40xx/image/generic.mk) of **20,439,364 bytes**. Other images must be smaller than 32 MiB.
+
 ## Copy and customize
 
-1. Fork the repository or copy all files, including `.config` and `.github/`. Enable GitHub Actions.
-2. Edit [`.config`](.config). Use `=y` for built-in packages and `=m` for separate IPKs. Keep images below [32 MiB](prepare-release.sh) and review the [network package checks](scripts/check-network.sh).
+1. Fork the repository or copy all files, including `.config`, `.github/`, `scripts/` and `patches/`. Enable GitHub Actions.
+2. Edit [`.config`](.config). Use `=y` for built-in packages and `=m` for separate APKs. Review the [package checks](scripts/check-packages.sh) and the [firmware limits](prepare-release.sh).
 3. Adjust the [package feeds](feeds.conf.default), [LAN address](diy-part2.sh) or [build schedule](.github/workflows/build-openwrt.yml).
 4. Commit your changes to the default branch. Select **Actions → Build OpenWrt → Run workflow**.
 
@@ -24,9 +26,24 @@ Each successful build produces `OpenWrt_firmware_*` and `OpenWrt_ipks_*` artifac
 
 - **Administration** — LuCI with Simplified Chinese translations, Argon, file transfer, CPU frequency control, system statistics and Wake-on-LAN.
 - **Networking** — firewall4, nftables, dnsmasq-full, UPnP, nlbwmon and HQoS. HQoS uses the CPU backend and starts disabled.
-- **Optional IPKs** — PassWall2, Xray, sing-box, Hysteria, AdGuard Home, SmartDNS and ZeroTier.
+- **Optional APKs** — PassWall2, Xray, sing-box, Hysteria, AdGuard Home, SmartDNS and ZeroTier.
 
-Serve the extracted IPK archive over HTTP. Add each directory containing `Packages.gz` as an opkg feed, including `targets/ipq40xx/generic/packages/`. Installing `luci-app-passwall2` also installs Xray and sing-box.
+## Installing optional packages
+
+This firmware uses `apk-openssl`. Reinstall any extra packages from compatible APK repositories when migrating from opkg. FileTransfer installs local `.apk` files. LEDE allows local packages without a trusted signature, so use files from trusted sources only.
+
+Extract `apks.tar.gz` on a web server reachable by the router. Keep the directory structure intact. The included `repositories.txt` lists every signed `packages.adb` index, including `targets/ipq40xx/generic/packages/packages.adb` for the matching kernel modules.
+
+On the router, set `base` to the extracted directory URL without a trailing slash. The following commands replace only this project's feed list and install PassWall2 with its Xray and sing-box dependencies.
+
+```sh
+base='https://example.org/acrh17'
+wget -O /tmp/acrh17-repositories.txt "$base/repositories.txt" &&
+  sed "s|^|$base/|" /tmp/acrh17-repositories.txt > /etc/apk/repositories.d/acrh17.list &&
+  apk --repositories-file /etc/apk/repositories.d/acrh17.list --no-cache add luci-app-passwall2
+```
+
+After a firmware upgrade, refresh the list from the matching release. The [repository check](scripts/verify-apks.py) verifies index signatures and package contents and simulates installing PassWall2 offline before publication.
 
 ## Licence
 
